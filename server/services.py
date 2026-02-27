@@ -1,10 +1,34 @@
 from database import fetch_one, fetch_all, execute_query
+import bcrypt
+import random
+
+# =========================
+# Users
+# =========================
+def get_user_by_id(user_id):
+    return fetch_one("SELECT id, name, email FROM users WHERE id = %s", (user_id,))
+
+def login_user(email, password):
+    user = fetch_one("SELECT id, name, email, password FROM users WHERE email = %s", (email,))
+    if user and bcrypt.checkpw(password.encode('utf-8'), user['password'].encode('utf-8')):
+        return {"id": user["id"], "name": user["name"], "email": user["email"]}
+    return None
+
+def signup_user(name, email, password):
+    hashed_password = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
+    try:
+        execute_query("INSERT INTO users (name, email, password) VALUES (%s, %s, %s)", (name, email, hashed_password))
+        user = fetch_one("SELECT id, name, email FROM users WHERE email = %s", (email,))
+        return user
+    except Exception as e:
+        # This could be a duplicate email error, for example
+        raise e
 
 
 # =========================
 # DASHBOARD
 # =========================
-def get_dashboard(user_id=1):
+def get_dashboard(user_id):
 
     today_hours = fetch_one("""
         SELECT IFNULL(SUM(hours),0) AS total
@@ -52,7 +76,7 @@ def get_dashboard(user_id=1):
 # =========================
 # TODAY PLAN
 # =========================
-def get_today_plan(user_id=1):
+def get_today_plan(user_id):
     data = fetch_all("""
         SELECT ss.id, sub.name AS subject,
                t.topic_name,
@@ -74,7 +98,7 @@ def get_today_plan(user_id=1):
 # =========================
 # UPCOMING EXAMS
 # =========================
-def get_upcoming_exams(user_id=1):
+def get_upcoming_exams(user_id):
     return fetch_all("""
         SELECT id, name, exam_date, color
         FROM subjects
@@ -86,7 +110,7 @@ def get_upcoming_exams(user_id=1):
 # =========================
 # SUBJECTS (cards + progress)
 # =========================
-def get_subjects(user_id=1):
+def get_subjects(user_id):
     return fetch_all("""
         SELECT s.id, s.name, s.exam_date, s.difficulty, s.color,
         (
@@ -100,6 +124,20 @@ def get_subjects(user_id=1):
         FROM subjects s
         WHERE s.user_id=%s
     """, (user_id,))
+
+
+def add_subject(user_id, name, difficulty, exam_date, topics):
+    color = "#" + ''.join([random.choice('0123456789abcdef') for _ in range(6)])
+    subject_id = execute_query(
+        "INSERT INTO subjects (user_id, name, difficulty, exam_date, color) VALUES (%s, %s, %s, %s, %s)",
+        (user_id, name, difficulty, exam_date, color),
+        fetch="lastrowid"
+    )
+    for topic in topics:
+        execute_query(
+            "INSERT INTO topics (subject_id, topic_name) VALUES (%s, %s)",
+            (subject_id, topic)
+        )
 
 
 # =========================
@@ -121,7 +159,7 @@ def get_calendar_by_date(user_id, date):
 # =========================
 # PROGRESS PAGE
 # =========================
-def get_progress(user_id=1):
+def get_progress(user_id):
     return fetch_all("""
         SELECT s.name,
         SUM(CASE WHEN t.status='completed' THEN 1 ELSE 0 END) AS completed,
@@ -153,7 +191,7 @@ def mark_topic_missed(topic_id):
 # =========================
 # SETTINGS
 # =========================
-def get_settings(user_id=1):
+def get_settings(user_id):
     return fetch_one("""
         SELECT name,email,daily_goal_hours
         FROM users

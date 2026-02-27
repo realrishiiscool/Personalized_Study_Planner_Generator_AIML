@@ -1,5 +1,6 @@
 import mysql.connector
 from database import get_connection
+import bcrypt
 
 TABLES = {}
 
@@ -7,7 +8,8 @@ TABLES['users'] = (
     "CREATE TABLE `users` ("
     "  `id` int(11) NOT NULL AUTO_INCREMENT,"
     "  `name` varchar(255) NOT NULL,"
-    "  `email` varchar(255) NOT NULL,"
+    "  `email` varchar(255) NOT NULL UNIQUE,"
+    "  `password` varchar(255) NOT NULL,"
     "  `daily_goal_hours` int(11) NOT NULL,"
     "  PRIMARY KEY (`id`)"
     ") ENGINE=InnoDB")
@@ -114,11 +116,39 @@ def create_database():
                 print("already exists.")
             else:
                 print(err.msg)
+    
+    # Add password column to users table if it doesn't exist
+    try:
+        print("Altering users table to add password column: ", end='')
+        cursor.execute("ALTER TABLE users ADD COLUMN password VARCHAR(255) NOT NULL")
+        print("OK")
+    except mysql.connector.Error as err:
+        if err.errno == 1060: # Duplicate column name
+            print("already exists.")
+        else:
+            print(err.msg)
+
+    # Add UNIQUE constraint to email column in users table if it doesn't exist
+    try:
+        print("Altering users table to add UNIQUE constraint to email column: ", end='')
+        cursor.execute("ALTER TABLE users ADD UNIQUE (email)")
+        print("OK")
+    except mysql.connector.Error as err:
+        if err.errno == 1061: # Duplicate key name
+            print("already exists.")
+        else:
+            print(err.msg)
+
 
     # Insert a dummy user
     try:
         print("Inserting dummy user: ", end='')
-        cursor.execute("INSERT INTO users (id, name, email, daily_goal_hours) VALUES (1, 'Alex', 'alex@example.com', 5) ON DUPLICATE KEY UPDATE name='Alex'")
+        hashed_password = bcrypt.hashpw("password".encode('utf-8'), bcrypt.gensalt())
+        cursor.execute("INSERT INTO users (id, name, email, password, daily_goal_hours) VALUES (1, 'Alex', 'alex@example.com', %s, 5) ON DUPLICATE KEY UPDATE name='Alex', password=%s", (hashed_password, hashed_password))
+        
+        admin_hashed_password = bcrypt.hashpw("admin".encode('utf-8'), bcrypt.gensalt())
+        cursor.execute("INSERT INTO users (id, name, email, password, daily_goal_hours) VALUES (2, 'Admin', 'admin', %s, 5) ON DUPLICATE KEY UPDATE name='Admin', password=%s", (admin_hashed_password, admin_hashed_password))
+        
         conn.commit()
         print("OK")
     except mysql.connector.Error as err:

@@ -2,7 +2,15 @@ const API_BASE_URL = "http://127.0.0.1:5000/api";
 
 async function request(endpoint: string, options: RequestInit = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
-  const response = await fetch(url, options);
+  const token = localStorage.getItem("token");
+  const headers = {
+    ...options.headers,
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers["x-access-token"] = token;
+  }
+  const response = await fetch(url, { ...options, headers });
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
@@ -10,6 +18,19 @@ async function request(endpoint: string, options: RequestInit = {}) {
 }
 
 export const api = {
+  login: (data: { email: string; password: any }) =>
+    request("/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+  signup: (data: { name: string; email: string; password: any }) =>
+    request("/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    }),
+  logout: () => request("/logout", { method: "POST" }),
   getDashboard: () => request("/dashboard"),
   getTodayPlan: () => request("/today-plan"),
   getUpcomingExams: () => request("/upcoming-exams"),
