@@ -1,0 +1,72 @@
+import { useState } from "react";
+import { Calendar } from "@/components/ui/calendar";
+import { Card, CardContent } from "@/components/ui/card";
+import { calendarEvents, StudyTask } from "@/data/dummy-data";
+import { CheckCircle2, Circle, Clock } from "lucide-react";
+import { format } from "date-fns";
+
+export default function CalendarView() {
+  const [date, setDate] = useState<Date>(new Date(2026, 1, 27));
+  const dateKey = date ? format(date, "yyyy-MM-dd") : "";
+  const events: StudyTask[] = calendarEvents[dateKey] || [];
+
+  const eventDates = Object.keys(calendarEvents).map(d => new Date(d));
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <div>
+        <h1 className="font-heading text-2xl font-bold">Calendar</h1>
+        <p className="text-sm text-muted-foreground mt-1">Your study schedule at a glance</p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card className="glass-card">
+          <CardContent className="p-4 flex justify-center">
+            <Calendar
+              mode="single"
+              selected={date}
+              onSelect={(d) => d && setDate(d)}
+              className="pointer-events-auto"
+              modifiers={{ hasEvent: eventDates }}
+              modifiersStyles={{ hasEvent: { fontWeight: 700, color: "hsl(221 83% 53%)" } }}
+            />
+          </CardContent>
+        </Card>
+
+        <div className="space-y-3">
+          <h2 className="font-heading text-lg font-semibold">
+            {date ? format(date, "EEEE, MMM d") : "Select a date"}
+          </h2>
+          {events.length === 0 ? (
+            <Card className="glass-card">
+              <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                No study sessions scheduled for this day
+              </CardContent>
+            </Card>
+          ) : (
+            events.map(task => (
+              <Card key={task.id} className="glass-card">
+                <CardContent className="flex items-center gap-4 p-4">
+                  <div className="h-10 w-1 rounded-full shrink-0" style={{ backgroundColor: task.color }} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium">{task.subjectName}</p>
+                    <p className="text-xs text-muted-foreground">{task.topic}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Clock className="h-3 w-3 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground">{task.timeSlot} • {task.duration}</span>
+                    </div>
+                  </div>
+                  {task.completed ? (
+                    <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
+                  ) : (
+                    <Circle className="h-5 w-5 text-muted-foreground/40 shrink-0" />
+                  )}
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
