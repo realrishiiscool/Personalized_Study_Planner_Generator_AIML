@@ -53,9 +53,10 @@ def get_dashboard(user_id=1):
 # TODAY PLAN
 # =========================
 def get_today_plan(user_id=1):
-    return fetch_all("""
+    data = fetch_all("""
         SELECT ss.id, sub.name AS subject,
-               t.topic_name, ss.start_time,
+               t.topic_name,
+               ss.start_time,
                ss.hours, ss.status, sub.color
         FROM study_schedule ss
         JOIN subjects sub ON ss.subject_id=sub.id
@@ -64,6 +65,11 @@ def get_today_plan(user_id=1):
         ORDER BY ss.start_time
     """, (user_id,))
 
+    # convert timedelta -> string (FIX JSON ERROR)
+    for row in data:
+        row["start_time"] = str(row["start_time"])
+
+    return data
 
 # =========================
 # UPCOMING EXAMS

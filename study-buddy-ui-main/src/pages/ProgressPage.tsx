@@ -1,23 +1,28 @@
-import { subjects } from "@/data/dummy-data";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { TrendingUp } from "lucide-react";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { ErrorDisplay } from "@/components/ui/ErrorDisplay";
 
 export default function ProgressPage() {
-  const subjectProgress = subjects.map(s => {
-    const done = s.topics.filter(t => t.completed).length;
-    return { name: s.name, completed: done, total: s.topics.length, pct: Math.round((done / s.topics.length) * 100), color: s.color };
-  });
+  const { data: subjectProgress, isLoading, error } = useQuery({ queryKey: ['progress'], queryFn: api.getProgress });
+
+  if (isLoading) return <LoadingSpinner />;
+  if (error) return <ErrorDisplay message="Failed to load progress." />;
 
   const totalDone = subjectProgress.reduce((a, s) => a + s.completed, 0);
   const totalTopics = subjectProgress.reduce((a, s) => a + s.total, 0);
-  const overallPct = Math.round((totalDone / totalTopics) * 100);
+  const overallPct = totalTopics > 0 ? Math.round((totalDone / totalTopics) * 100) : 0;
 
   const pieData = [
     { name: "Completed", value: totalDone, color: "hsl(150 60% 48%)" },
     { name: "Remaining", value: totalTopics - totalDone, color: "hsl(220 14% 90%)" },
   ];
+  
+  const colors = ["hsl(221 83% 53%)", "hsl(150 60% 48%)", "hsl(270 60% 58%)", "hsl(38 92% 50%)", "hsl(350 70% 55%)"];
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -56,21 +61,23 @@ export default function ProgressPage() {
 
         <div className="space-y-3">
           <h2 className="font-heading text-lg font-semibold">By Subject</h2>
-          {subjectProgress.map(s => (
+          {subjectProgress.map((s, i) => {
+            const pct = s.total > 0 ? Math.round((s.completed / s.total) * 100) : 0;
+            return(
             <Card key={s.name} className="glass-card">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 rounded-full" style={{ backgroundColor: s.color }} />
+                    <div className="h-3 w-3 rounded-full" style={{ backgroundColor: colors[i % colors.length] }} />
                     <span className="text-sm font-medium">{s.name}</span>
                   </div>
                   <span className="text-xs font-medium text-muted-foreground">{s.completed}/{s.total}</span>
                 </div>
-                <Progress value={s.pct} className="h-2" />
-                <p className="text-xs text-muted-foreground mt-1.5">{s.pct}% complete</p>
+                <Progress value={pct} className="h-2" />
+                <p className="text-xs text-muted-foreground mt-1.5">{pct}% complete</p>
               </CardContent>
             </Card>
-          ))}
+          )})}
         </div>
       </div>
     </div>

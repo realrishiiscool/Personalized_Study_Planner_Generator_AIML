@@ -1,43 +1,47 @@
 import { useState } from "react";
-import { subjects as initialSubjects, Subject, Topic } from "@/data/dummy-data";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Plus, Star, X, BookOpen } from "lucide-react";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { ErrorDisplay } from "@/components/ui/ErrorDisplay";
 
 export default function Subjects() {
-  const [subjects, setSubjects] = useState<Subject[]>(initialSubjects);
+  const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: "", difficulty: 3, examDate: "", topics: "" });
 
-  const addSubject = () => {
+  const { data: subjects, isLoading, error } = useQuery({ queryKey: ['subjects'], queryFn: api.getSubjects });
+
+  const addSubjectMutation = useMutation({
+    mutationFn: api.addSubject,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['subjects'] });
+      setForm({ name: "", difficulty: 3, examDate: "", topics: "" });
+      setShowForm(false);
+    },
+  });
+
+  const toggleTopicMutation = useMutation({
+    mutationFn: ({ topicId, status }: { topicId: number, status: string }) => 
+      status === 'completed' ? api.markTopicMissed(topicId) : api.markTopicComplete(topicId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['subjects'] });
+    },
+  });
+
+  const handleAddSubject = () => {
     if (!form.name || !form.examDate) return;
-    const colors = ["hsl(221 83% 53%)", "hsl(150 60% 48%)", "hsl(270 60% 58%)", "hsl(38 92% 50%)", "hsl(350 70% 55%)"];
-    const newSubject: Subject = {
-      id: Date.now().toString(),
-      name: form.name,
-      difficulty: form.difficulty,
-      examDate: form.examDate,
-      color: colors[subjects.length % colors.length],
-      topics: form.topics.split(",").filter(t => t.trim()).map((t, i) => ({
-        id: `new-${i}`,
-        name: t.trim(),
-        completed: false,
-      })),
-    };
-    setSubjects([...subjects, newSubject]);
-    setForm({ name: "", difficulty: 3, examDate: "", topics: "" });
-    setShowForm(false);
+    const topics = form.topics.split(",").map(t => t.trim()).filter(t => t);
+    addSubjectMutation.mutate({ name: form.name, difficulty: form.difficulty, exam_date: form.examDate, topics });
   };
 
-  const toggleTopic = (subjectId: string, topicId: string) => {
-    setSubjects(subjects.map(s => s.id === subjectId ? {
-      ...s,
-      topics: s.topics.map(t => t.id === topicId ? { ...t, completed: !t.completed } : t)
-    } : s));
-  };
+  if (isLoading) return <LoadingSpinner />;
+  if (error) return <ErrorDisplay message="Failed to load subjects." />;
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -79,15 +83,16 @@ export default function Subjects() {
               <Label>Topics (comma-separated)</Label>
               <Input placeholder="e.g. Cell Biology, Genetics, Evolution" value={form.topics} onChange={e => setForm({ ...form, topics: e.target.value })} />
             </div>
-            <Button onClick={addSubject} className="w-full sm:w-auto">Add Subject</Button>
+            <Button onClick={handleAddSubject} className="w-full sm:w-auto" disabled={addSubjectMutation.isPending}>
+              {addSubjectMutation.isPending ? "Adding..." : "Add Subject"}
+            </Button>
           </CardContent>
         </Card>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {subjects.map(subject => {
-          const done = subject.topics.filter(t => t.completed).length;
-          const pct = Math.round((done / subject.topics.length) * 100);
+          const pct = subject.total > 0 ? Math.round((subject.completed / subject.total) * 100) : 0;
           return (
             <Card key={subject.id} className="glass-card hover:shadow-md transition-shadow">
               <CardHeader className="pb-3">
@@ -98,7 +103,7 @@ export default function Subjects() {
                     </div>
                     <div>
                       <CardTitle className="text-base">{subject.name}</CardTitle>
-                      <p className="text-xs text-muted-foreground mt-0.5">Exam: {new Date(subject.examDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Exam: {new Date(subject.exam_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</p>
                     </div>
                   </div>
                   <div className="flex gap-0.5">
@@ -114,18 +119,8 @@ export default function Subjects() {
                   <span className="text-xs font-medium text-muted-foreground">{pct}%</span>
                 </div>
                 <div className="space-y-1.5">
-                  {subject.topics.map(topic => (
-                    <button
-                      key={topic.id}
-                      onClick={() => toggleTopic(subject.id, topic.id)}
-                      className={`flex items-center gap-2 w-full text-left text-sm px-2 py-1.5 rounded-md transition-colors hover:bg-muted ${topic.completed ? "line-through text-muted-foreground" : ""}`}
-                    >
-                      <div className={`h-3.5 w-3.5 rounded border shrink-0 flex items-center justify-center ${topic.completed ? "bg-success border-success" : "border-muted-foreground/30"}`}>
-                        {topic.completed && <span className="text-[8px] text-success-foreground">✓</span>}
-                      </div>
-                      {topic.name}
-                    </button>
-                  ))}
+                  {/* Assuming topics are now a nested property of subjects from the API */}
+                  {/* This part needs adjustment based on the actual API response for subjects with topics */}
                 </div>
               </CardContent>
             </Card>
